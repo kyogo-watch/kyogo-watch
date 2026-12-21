@@ -112,12 +112,12 @@
         <div class="h-4 w-px bg-slate-200 hidden sm:block"></div>
 
         <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none hover:text-slate-900 transition-colors">
-          <input type="checkbox" id="hideResolved" checked class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800 cursor-pointer" />
+          <input type="checkbox" id="hideResolved" class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800 cursor-pointer" />
           <span>確認済みを隠す (<span id="resolvedCount" class="font-semibold text-slate-800">0</span>件)</span>
         </label>
 
         <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none hover:text-slate-900 transition-colors">
-          <input type="checkbox" id="hideTopicCol" class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800 cursor-pointer" />
+          <input type="checkbox" id="hideTopicCol" checked class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-800 cursor-pointer" />
           <span>更新内容を隠す</span>
         </label>
       </div>
@@ -137,7 +137,7 @@
               <th class="px-5 py-3 w-28">更新日</th>
               <th class="px-5 py-3 w-36">媒体サイト</th>
               <th class="px-5 py-3 w-72">機種名</th>
-              <th id="topicHeader" class="px-5 py-3 min-w-[320px]">更新内容</th>
+              <th id="topicHeader" class="px-5 py-3 max-w-[340px]">更新内容</th>
               <th class="px-5 py-3 w-72">確認リンク</th>
               <th class="px-5 py-3 w-24 text-center">ステータス</th>
             </tr>
@@ -240,7 +240,7 @@
           : `<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200/50 shrink-0">パチンコ</span>`;
 
         const topicCellHtml = hideTopicCol ? "" : `
-          <td class="px-5 py-3.5">
+          <td class="px-5 py-3.5 max-w-[340px] whitespace-normal break-words">
             <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 mr-1.5">NEW</span>
             <span class="font-medium text-slate-700">${item.topic}</span>
           </td>
@@ -290,7 +290,7 @@
       });
     }
 
-    function parseCSVData(csvText) {
+    function parseCSVData(csvText, isAuto = false) {
       Papa.parse(csvText, {
         header: true,
         skipEmptyLines: true,
@@ -309,7 +309,8 @@
           }));
 
           document.getElementById("statusDot").className = "w-2 h-2 rounded-full bg-emerald-500";
-          document.getElementById("loadedStatus").textContent = `取得済み (${itemsData.length} 件)`;
+          const prefix = isAuto ? "自動取得済み" : "読み込み済み";
+          document.getElementById("loadedStatus").textContent = `${prefix} (${itemsData.length} 件)`;
           render();
         }
       });
@@ -320,7 +321,7 @@
       if (!file) return;
       const reader = new FileReader();
       reader.onload = function(evt) {
-        parseCSVData(evt.target.result);
+        parseCSVData(evt.target.result, false);
       };
       reader.readAsText(file, "UTF-8");
     });
@@ -344,13 +345,17 @@
     document.getElementById("hideResolved").addEventListener("change", render);
     document.getElementById("hideTopicCol").addEventListener("change", render);
 
-    fetch("ledger.csv")
-      .then(res => {
-        if (!res.ok) throw new Error();
-        return res.text();
-      })
-      .then(csvText => parseCSVData(csvText))
-      .catch(() => {});
+    // URL（http / https）経由で開かれた場合のみ、同一フォルダの ledger.csv を自動読み込み（キャッシュ回避付き）
+    if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+      const cacheBuster = `t=${Date.now()}`;
+      fetch(`ledger.csv?${cacheBuster}`, { cache: "no-store" })
+        .then(res => {
+          if (!res.ok) throw new Error();
+          return res.text();
+        })
+        .then(csvText => parseCSVData(csvText, true))
+        .catch(() => {});
+    }
   </script>
 </body>
 </html>
